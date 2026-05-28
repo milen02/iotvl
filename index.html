@@ -1,0 +1,494 @@
+
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plataforma IoT - Electviot</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        :root {
+            --primary: #1e293b;
+            --secondary: #475569;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            --card-bg: #ffffff;
+        }
+
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background-color: var(--bg); margin: 0; padding: 0; display: flex; height: 100vh; overflow: hidden; color: #334155; }
+        
+        /* === VISTA DE LOGIN === */
+        .login-container { display: flex; flex-direction: column; justify-content: center; align-items: center; width: 100vw; height: 100vh; background: linear-gradient(135deg, var(--primary), var(--secondary)); color: white; }
+        .login-card { background: white; color: #333; padding: 40px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); width: 100%; max-width: 380px; text-align: center; }
+        .login-card input { width: 90%; padding: 12px; margin: 10px 0; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 1rem; }
+        .login-card button { width: 100%; padding: 12px; background: var(--primary); border: none; border-radius: 8px; color: white; font-size: 1rem; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        
+        /* === ESTRUCTURA PRINCIPAL === */
+        .app-container { display: flex; width: 100vw; height: 100vh; }
+        
+        .sidebar { width: 260px; background: var(--primary); color: white; display: flex; flex-direction: column; justify-content: space-between; padding: 20px 0; }
+        .sidebar-brand { text-align: center; font-size: 1.3rem; font-weight: bold; padding: 15px 0; border-bottom: 1px solid rgba(255,255,255,0.1); letter-spacing: 0.5px; }
+        .sidebar-menu { display: flex; flex-direction: column; gap: 8px; margin-top: 20px; padding: 0 12px; }
+        .menu-btn { padding: 14px; text-align: left; background: transparent; border: none; color: #94a3b8; border-radius: 8px; font-size: 0.95rem; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: all 0.2s; }
+        .menu-btn.active, .menu-btn:hover { background: rgba(255,255,255,0.08); color: white; }
+        .btn-logout { background: #dc2626; margin: 0 12px; color: white; font-weight: bold; }
+        .btn-logout:hover { background: #b91c1c; }
+
+        .main-content { flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
+        .top-navbar { height: 65px; background: white; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between; padding: 0 30px; }
+        
+        .content-body { padding: 30px; display: none; }
+        .content-body.active { display: block; }
+        
+        /* Dashboard Residencial Inteligente */
+        .grid-dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; margin-top: 20px; }
+        .card { background: var(--card-bg); padding: 24px; border-radius: 16px; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04); border: 1px solid #f1f5f9; display: flex; flex-direction: column; justify-content: space-between; }
+        .card h3 { margin: 0 0 15px 0; font-size: 1.1rem; color: #1e293b; font-weight: 600; }
+        
+        /* Indicadores visuales para el hogar */
+        .gauge-container { position: relative; width: 180px; height: 180px; margin: 0 auto 10px auto; }
+        .gauge-value { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+        .gauge-number { font-size: 2.2rem; font-weight: 800; color: #0f172a; line-height: 1; }
+        .gauge-unit { font-size: 0.8rem; color: #64748b; font-weight: bold; }
+
+        .status-badge-home { font-size: 1.1rem; font-weight: bold; padding: 12px; border-radius: 10px; color: white; text-align: center; margin-top: 10px; transition: background-color 0.3s; }
+        .bg-success { background-color: var(--success); }
+        .bg-warning { background-color: var(--warning); }
+        .bg-danger { background-color: var(--danger); animation: pulso-alerta 1.5s infinite; }
+        
+        /* Controles Remotos Estilizados */
+        .control-group { display: flex; flex-direction: column; gap: 10px; margin: 15px 0; }
+        .btn-control { width: 100%; padding: 14px; font-weight: bold; border-radius: 10px; border: none; cursor: pointer; color: white; font-size: 0.95rem; transition: all 0.2s; text-align: center; }
+        .btn-auto { background: #3b82f6; }
+        .btn-auto:hover { background: #2563eb; }
+        .btn-force-close { background: #475569; }
+        .btn-force-close:hover { background: #334155; }
+        .btn-force-open { background: #10b981; }
+        .btn-force-open:hover { background: #059669; }
+
+        /* Historial */
+        .table-historial { width: 100%; border-collapse: collapse; margin-top: 20px; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.02); }
+        .table-historial th, .table-historial td { padding: 14px 20px; text-align: left; border-bottom: 1px solid #f1f5f9; }
+        .table-historial th { background: #f8fafc; color: #475569; font-weight: 600; font-size: 0.9rem; }
+
+        .btn-download { background-color: #059669; color: white; padding: 12px 20px; font-size: 0.9rem; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; margin-bottom: 20px; transition: background 0.2s; }
+        .btn-download:hover { background-color: #047857; }
+
+        @keyframes pulso-alerta { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); } 70% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+    </style>
+</head>
+<body>
+
+    <div id="section-login" class="login-container">
+        <div class="login-card">
+            <h2 style="margin: 0 0 5px 0; font-size: 1.6rem; color: #1e293b;">Bienvenido a ElectvIoT</h2>
+            <p style="color: #64748b; font-size: 0.85rem; margin-bottom: 25px;">SISTEMA DE PROTECCIÓN FAMILIAR CONTRA FUGAS</p>
+            <input type="email" id="login-email" placeholder="Correo de la casa (Email)" required>
+            <input type="password" id="login-password" placeholder="Contraseña de seguridad" required>
+            <button onclick="login()">Ingresar al Panel</button>
+            <p id="login-error" style="color: var(--danger); font-size: 0.85rem; margin-top: 12px; font-weight: bold;"></p>
+        </div>
+    </div>
+
+    <div id="section-app" class="app-container" style="display: none;">
+        
+        <aside class="sidebar">
+            <div>
+                <div class="sidebar-brand">ELECTVIOT</div>
+                <nav class="sidebar-menu">
+                    <button class="menu-btn active" onclick="cambiarSeccion('menu-dashboard', this)">📊 Panel central</button>
+                    <button class="menu-btn" onclick="cambiarSeccion('menu-historial', this)">📜 Historial de Alertas</button>
+                    <button class="menu-btn" onclick="cambiarSeccion('menu-usuario', this)">👤 Datos de Cuenta</button>
+                </nav>
+            </div>
+            <button class="menu-btn btn-logout" onclick="logout()">🚪 Salir del Sistema</button>
+        </aside>
+
+        <main class="main-content">
+            <header class="top-navbar">
+                <div style="font-weight: 500; color: #475569;">Usuario Activo: <span id="lbl-user-email" class="font-bold text-slate-800">--</span></div>
+                <div style="background: #f1f5f9; padding: 6px 16px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; color: #475569;">
+                    Código de Dispositivo: <span id="lbl-device-id">--</span>
+                </div>
+            </header>
+
+            <div id="menu-dashboard" class="content-body active">
+                <h2 style="margin: 0 0 5px 0; font-size: 1.5rem; font-weight: 700; color: #0f172a;">Monitoreo en tiempo real</h2>
+                <p style="color: #64748b; margin: 0 0 25px 0; font-size: 0.95rem;">Estado en tiempo real de los sensores.</p>
+                
+                <div class="grid-dashboard">
+
+                    <div class="card">
+                        <h3>Calidad del Aire Actual</h3>
+                        <div class="gauge-container">
+                            <canvas id="gaugeChart"></canvas>
+                            <div class="gauge-value">
+                                <div id="lbl-ppm-actual" class="gauge-number">0</div>
+                                <div class="gauge-unit">Nivel Gas</div>
+                            </div>
+                        </div>
+                        <div id="lbl-estabilidad" class="status-badge-home bg-success">Verificando...</div>
+                    </div>
+
+                    <div class="card" style="grid-column: span 2;">
+                        <h3>Historial de Presencia de Gas en las Últimas Horas</h3>
+                        <div style="position: relative; height: 200px; width: 100%;">
+                            <canvas id="gasChart"></canvas>
+                        </div>
+                        <p id="lbl-mensaje-alerta" style="margin: 10px 0 0 0; color: #64748b; font-size: 0.9rem; text-align: center;"></p>
+                    </div>
+
+                    <div class="card" style="grid-column: span 3;">
+                        <h3 style="text-align: center; margin-bottom: 5px;">CONTROL MANUAL DE LA ELECTROVÁLVULA</h3>
+                        <p style="color: #64748b; font-size: 0.85rem; text-align: center; margin: 0 0 15px 0;">Modifique el comportamiento de la tubería solo en casos de mantenimiento o pruebas.</p>
+                        
+                        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px;">
+                            <button class="btn-control btn-auto" onclick="enviarComando('AUTO')">🛡️ Protección Automática</button>
+                            <button class="btn-control btn-force-close" onclick="enviarComando('CERRAR_MANUAL')">🔒 Cerrar Gas por Completo</button>
+                            <button class="btn-control btn-force-open" onclick="enviarComando('ABRIR_MANUAL')">🔓 Forzar Apertura Válvula</button>
+                        </div>
+                        <p style="text-align: center; font-weight: 600; margin-top: 15px; font-size: 1rem; color: #334155;">
+                            ESTADO ACTUAL DE LA VÁLVULA: <span id="lbl-estado-valvula" style="color: #2563eb; font-weight: 800;">--</span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="menu-historial" class="content-body">
+                <h2>Historial de Incidentes Guardados</h2>
+                <p style="color: #64748b; margin-bottom: 20px;">Registro permanente de cortes automáticos y detecciones críticas de fugas.</p>
+                <button class="btn-download" onclick="descargarHistorialCSV()">
+                    📥 Descargar Reporte para Excel (.CSV)
+                </button>
+                <table class="table-historial">
+                    <thead>
+                        <tr>
+                            <th>Fecha y Hora Real</th>
+                            <th>Incidente Detectado</th>
+                            <th>Acción del Sistema</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-logs">
+                        <tr>
+                            <td colspan="3" style="text-align: center; color: #64748b;">No hay registros cargados aún.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="menu-usuario" class="content-body">
+                <h2>Información de Vivienda Registrada</h2>
+                <div class="card" style="max-width: 500px; text-align: left;">
+                    <p><strong>Correo Electrónico Familiar:</strong> <span id="prof-email">--</span></p>
+                    <p><strong>Código Único de Válvula Física:</strong> <span id="prof-id">--</span></p>
+                    <p><strong>Nivel de Red:</strong> Protegido por Servidor En la Nube (Firebase)</p>
+                </div>
+            </div>
+
+        </main>
+    </div>
+   
+    <script>
+        // === 1. CONFIGURACIÓN DE FIREBASE ===
+        const firebaseConfig = {
+            apiKey: "AIzaSyBXx-XPdzwaj5Gj9wfqgMzzdrMk3LRc3k0",
+            authDomain: "electrovalvulaiot.firebaseapp.com",
+            databaseURL: "https://electrovalvulaiot-default-rtdb.firebaseio.com",
+            projectId: "electrovalvulaiot",
+            storageBucket: "electrovalvulaiot.firebasestorage.app",
+            messagingSenderId: "442864736416",
+            appId: "1:442864736416:web:3aeaa8d022b20663acd1c5"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const database = firebase.database();
+
+        let dispositivoID = null; 
+
+        // === 2. CONFIGURACIÓN DE GRÁFICA DE TENDENCIA (CHART.JS) ===
+        // Un gráfico de barras limpio e intuitivo de las últimas lecturas
+        const ctxBar = document.getElementById('gasChart').getContext('2d');
+        const gasChart = new Chart(ctxBar, {
+            type: 'bar',
+            data: {
+                labels: [], 
+                datasets: [{
+                    label: 'Nivel Promedio de Presencia de Gas',
+                    data: [],
+                    backgroundColor: 'rgba(59, 130, 246, 0.6)',
+                    borderColor: '#3b82f6',
+                    borderWidth: 1,
+                    borderRadius: 6
+                }]
+            },
+            options: { 
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { 
+                    y: { min: 0, max: 4095, ticks: { display: false }, grid: { display: false } },
+                    x: { grid: { display: false } }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // Gráfico de Dona para simular un velocímetro/Medidor hogareño
+        const ctxGauge = document.getElementById('gaugeChart').getContext('2d');
+        const gaugeChart = new Chart(ctxGauge, {
+            type: 'doughnut',
+            data: {
+                datasets: [{
+                    data: [0, 4095],
+                    backgroundColor: ['#10b981', '#e2e8f0'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                circumference: 180,
+                rotation: -90,
+                cutout: '80%',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { enabled: false } }
+            }
+        });
+
+        
+// === 3. CONTROL DE SESIÓN COHERENTE Y DINÁMICO ===
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                // 1. Mostrar la app y ocultar el login INMEDIATAMENTE para dar respuesta visual
+                document.getElementById('section-login').style.display = 'none';
+                document.getElementById('section-app').style.display = 'flex';
+
+                // 2. Actualizar los textos del perfil
+                document.getElementById('lbl-user-email').innerText = user.email;
+                document.getElementById('prof-email').innerText = user.email;
+
+                // 3. Buscar qué placa le pertenece a este UID en 'Asignaciones'
+                database.ref('Asignaciones/' + user.uid).once('value').then((snapshot) => {
+                    if (snapshot.exists()) {
+                        dispositivoID = snapshot.val(); // Ejemplo: "ESP32_CASA_001"
+                        
+                        // Reflejar el ID dinámico en la interfaz
+                        document.getElementById('lbl-device-id').innerText = dispositivoID;
+                        document.getElementById('prof-id').innerText = dispositivoID;
+                        
+                        // 4. Inicializar las escuchas en tiempo real ahora que tenemos el ID
+                        inicializarMonitoreo();
+                    } else {
+                        alert("⚠️ Tu cuenta no tiene ningún dispositivo ESP32 vinculado en el nodo 'Asignaciones'.");
+                        auth.signOut();
+                    }
+                }).catch(error => {
+                    console.error("Error al obtener asignación de Firebase:", error);
+                    alert("Error de conexión con la base de datos.");
+                });
+
+            } else {
+                // Usuario Desconectado: Resetear variables y volver al Login
+                dispositivoID = null;
+                document.getElementById('section-login').style.display = 'flex';
+                document.getElementById('section-app').style.display = 'none';
+            }
+        });
+
+       function login() {
+    const email = document.getElementById('login-email').value;
+    const pass = document.getElementById('login-password').value;
+    const errorDiv = document.getElementById('login-error');
+    errorDiv.innerText = "Verificando credenciales..."; // Feedback visual rápido
+    errorDiv.style.color = "var(--warning)";
+    
+    auth.signInWithEmailAndPassword(email, pass)
+        .then((userCredential) => {
+            // Éxito: Limpiamos mensajes de error
+            errorDiv.innerText = "";
+            console.log("Inicio de sesión exitoso:", userCredential.user.email);
+        })
+        .catch(error => { 
+            console.error("Error en login:", error);
+            errorDiv.style.color = "var(--danger)";
+            if (error.code === "auth/wrong-password" || error.code === "auth/user-not-found") {
+                errorDiv.innerText = "Error: Usuario o contraseña incorrectos.";
+            } else if (error.code === "auth/invalid-email") {
+                errorDiv.innerText = "Error: Formato de correo inválido.";
+            } else {
+                errorDiv.innerText = "Error: " + error.message; 
+            }
+        });
+}
+
+        function logout() { auth.signOut(); }
+
+        function cambiarSeccion(idSeccion, boton) {
+            document.querySelectorAll('.content-body').forEach(b => b.classList.remove('active'));
+            document.getElementById(idSeccion).classList.add('active');
+            document.querySelectorAll('.menu-btn').forEach(b => b.classList.remove('active'));
+            boton.classList.add('active');
+        }
+
+        // === ENLACE EN TIEMPO REAL CON PROCESAMIENTO MATEMÁTICO REAL ===
+        function inicializarMonitoreo() {
+            if (!dispositivoID) return;
+
+            database.ref('/Dispositivos/' + dispositivoID + '/Actual').on('value', (snapshot) => {
+                const data = snapshot.val();
+                if(data) {
+                    const estado = data.estado || "Seguro";
+                    const valorEscalado = data.lectura_gas || 1; // Recibe el porcentaje exacto de PPM (1 - 100)
+                    const umbralServidor = data.umbral_actual || 50;
+
+                    // Mostrar el porcentaje de contaminación en el medidor circular
+                    document.getElementById('lbl-ppm-actual').innerText = valorEscalado + "%";
+                    
+                    const estabDiv = document.getElementById('lbl-estabilidad');
+                    const msgDiv = document.getElementById('lbl-mensaje-alerta');
+                    
+                    let colorBarraBg, colorBarraBorder;
+
+                   
+                    // EVALUACIÓN DE RANGOS BASADOS EN LA CONCENTRACIÓN REAL ENVIADA
+                    if(estado.trim() === "Peligro" || valorEscalado >= umbralServidor) { 
+                        // ... (Mantienes tus estilos visuales en ROJO)
+                        estabDiv.className = "status-box status-danger";
+                        msgDiv.innerHTML = "⚠️ <strong>¡EMERGENCIA CRÍTICA!</strong> Fuga de gas detectada por el sensor.";
+                        
+                        // Lanza notificación nativa de peligro crítico
+                        mostrarNotificacionNativa("🚨 ¡ALERTA CRÍTICA DE GAS!", `Concentración peligrosa: ${valorEscalado}%. La válvula se ha cerrado automáticamente.`);
+
+                        let beep = new Audio('https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg');
+                        beep.play().catch(e => console.log("Audio bloqueado"));
+                    } 
+                    else if (valorEscalado > 50) { 
+                        // ¡AQUÍ ACTÚA CUANDO SUPERA EL 50% (ZONA AMARILLA)!
+                        estabDiv.className = "status-box status-manual"; // Se pone amarillo/advertencia
+                        msgDiv.innerHTML = "👀 <strong>Aviso para el hogar:</strong> Se detectan trazas de gas o humo denso. Ventile el área.";
+                        
+                        // Lanza notificación nativa de advertencia
+                        mostrarNotificacionNativa("⚠️ ADVERTENCIA: Elevación de Gas", `El nivel de gas ha superado el 50% de tolerancia (Actual: ${valorEscalado}%). Por favor revise la cocina.`);
+                    }
+                    else { 
+                        // ... (Mantienes tus estilos visuales en VERDE)
+                        estabDiv.className = "status-box status-ok";
+                        msgDiv.innerHTML = "✅ Atmósfera estable. Monitoreo regular en curso.";
+                    } 
+                    // Actualizar gráficos con los porcentajes reales deducidos
+                    gaugeChart.data.datasets[0].data = [valorEscalado, 100 - valorEscalado];
+                    gaugeChart.update();
+
+                    const tiempoActual = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    
+                    if (gasChart.data.labels.length > 8) {
+                        gasChart.data.labels.shift();
+                        gasChart.data.datasets[0].data.shift();
+                        gasChart.data.datasets[0].backgroundColor.shift();
+                        gasChart.data.datasets[0].borderColor.shift();
+                    }
+                    
+                    gasChart.data.labels.push(tiempoActual);
+                    gasChart.data.datasets[0].data.push(valorEscalado); 
+                    gasChart.data.datasets[0].backgroundColor.push(colorBarraBg); 
+                    gasChart.data.datasets[0].borderColor.push(colorBarraBorder); 
+                    
+                    gasChart.update();
+                }
+            });
+
+            // (Las demás funciones de control de válvulas e historial de tu archivo cargado permanecen intactas)
+            database.ref('/Dispositivos/' + dispositivoID + '/control_valvula').on('value', (snapshot) => {
+                const modo = snapshot.val() || "AUTO";
+                let textoHumano = "🛡️ PROTECCIÓN AUTOMÁTICA ACTIVA";
+                if (modo === "CERRAR_MANUAL") textoHumano = "🛑 BLOQUEADO MANUALMENTE POR EL USUARIO";
+                if (modo === "ABRIR_MANUAL") textoHumano = "⚠️ APERTURA MANUAL FORZADA";
+                document.getElementById('lbl-estado-valvula').innerText = textoHumano;
+            });
+
+            database.ref('/Dispositivos/' + dispositivoID + '/Historial').orderByKey().limitToLast(10).on('value', (snapshot) => {
+                const tbody = document.getElementById('tabla-logs');
+                tbody.innerHTML = "";
+                if (snapshot.exists()) {
+                    snapshot.forEach((childSnapshot) => {
+                        const log = childSnapshot.val();
+                        const fila = `<tr>
+                            <td><strong>${log.fecha_hora}</strong></td>
+                            <td style="color:var(--danger); font-weight:600;">${log.evento}</td>
+                            <td><span style="background:#f1f5f9; color:#334155; padding:5px 10px; border-radius:6px; font-size:0.85rem; border: 1px solid #e2e8f0;">${log.accion}</span></td>
+                        </tr>`;
+                        tbody.insertAdjacentHTML('afterbegin', fila);
+                    });
+                } else {
+                    tbody.innerHTML = `<tr><td colspan="3" style="text-align: center; color: #64748b;">No hay incidentes previos registrados en el hogar.</td></tr>`;
+                }
+            });
+        }
+        function enviarComando(modo) {
+            if (!dispositivoID) return;
+            database.ref('/Dispositivos/' + dispositivoID + '/control_valvula').set(modo);
+            if (modo === 'CERRAR_MANUAL' || modo === 'ABRIR_MANUAL') {
+                const ahora = new Date();
+                const timestampManual = `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')} ${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}:${String(ahora.getSeconds()).padStart(2, '0')}`;
+                let eventoTexto = modo === 'CERRAR_MANUAL' ? "Corte manual desde la Web" : "Apertura manual desde la Web";
+                let accionTexto = modo === 'CERRAR_MANUAL' ? "Válvula bloqueada por el residente" : "Válvula abierta por el residente";
+                database.ref('/Dispositivos/' + dispositivoID + '/Historial').push({ fecha_hora: timestampManual, evento: eventoTexto, accion: accionTexto });
+            }
+        }
+
+        function descargarHistorialCSV() {
+            if (!dispositivoID) return;
+            database.ref('/Dispositivos/' + dispositivoID + '/Historial').once('value').then((snapshot) => {
+                if (!snapshot.exists()) { alert("No hay datos históricos."); return; }
+                let contenidoCSV = "Fecha y Hora,Evento,Accion Ejecutada\n";
+                snapshot.forEach((childSnapshot) => {
+                    const log = childSnapshot.val();
+                    contenidoCSV += `${log.fecha_hora},${log.evento},${log.accion}\n`;
+                });
+                const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), contenidoCSV], { type: 'text/csv;charset=utf-8;' });
+                const enlace = document.createElement("a");
+                enlace.setAttribute("href", URL.createObjectURL(blob));
+                enlace.setAttribute("download", `Reporte_Seguridad_Hogar.csv`);
+                document.body.appendChild(enlace);
+                enlace.click();
+                document.body.removeChild(enlace);
+            });
+        }
+
+        // === SOLICITAR PERMISO DE NOTIFICACIONES AL INICIAR ===
+document.addEventListener('DOMContentLoaded', () => {
+    if (Notification.permission !== "granted" && Notification.permission !== "denied") {
+        Notification.requestPermission();
+    }
+});
+
+ // === FUNCIÓN PARA DISPARAR LA NOTIFICACIÓN EN LA PANTALLA DEL PC/MÓVIL ===
+function mostrarNotificacionNativa(titulo, mensaje) {
+    if (!("Notification" in window)) {
+        console.log("Este navegador no soporta notificaciones de escritorio.");
+        return;
+    }
+
+    // Si el usuario dio permiso, enviamos la notificación
+    if (Notification.permission === "granted") {
+        const opciones = {
+            body: mensaje,
+            icon: 'https://cdn-icons-png.flaticon.com/512/565/565410.png', // Un icono de alerta estándar
+            vibrate: [200, 100, 200], // Vibración en dispositivos Android compatibles
+            requireInteraction: true // Mantiene la notificación visible hasta que el usuario la cierre
+        };
+        
+        new Notification(titulo, opciones);
+    }
+}
+    </script>
+</body>
+</html>
